@@ -44,9 +44,19 @@ function signedRelease(p) {
   return p.releases.find(r => {
     if (!releaseMatches(p.repository, r) || r.signed !== true || !/^[a-f\d]{64}$/i.test(r.sha256)) return false;
     const filename = p.downloadUrl?.split("/").pop();
-    return /^[\w.-]+\.apk$/.test(filename) &&
+    return Number.isSafeInteger(r.sizeBytes) && r.sizeBytes > 0 && /^[\w.-]+\.apk$/.test(filename) &&
       p.downloadUrl === p.repository + "/releases/download/" + r.tag + "/" + filename;
   });
+}
+function releaseSize(release) {
+  const size = (release.sizeBytes / 1e6).toFixed(2) + " MB";
+  return release.architecture ? size + " · " + release.architecture : size;
+}
+function checksum(p, release) {
+  const row = element("p", "", "checksum");
+  row.dir = "ltr";
+  row.append(link(p.downloadUrl + ".sha256", "SHA-256"), " ", element("code", release.sha256));
+  return row;
 }
 function renderProduct(p, index) {
   const isWeb = p.id === "disha-pro-studio";
@@ -54,7 +64,10 @@ function renderProduct(p, index) {
   const signed = !isWeb && signedRelease(p);
   const actions = element("div", "", detail ? "hero-actions" : "card-actions");
   const add = (url, label, style = "ghost") => actions.append(link(url, label, "button " + style));
-  if (signed) add(p.downloadUrl, t("Download APK", "تحميل APK"), "primary");
+  if (signed) {
+    add(p.downloadUrl, t("Download APK", "تحميل APK"), "primary");
+    if (detail) add(signed.url, t("View release", "عرض الإصدار"));
+  }
   if (launch) add(p.launchUrl, t("Launch Web App", "فتح التطبيق"), "primary");
   if (!detail) add(p.id + ".html", t("Product details", "تفاصيل المنتج"));
   const repo = p.repository;
@@ -64,16 +77,18 @@ function renderProduct(p, index) {
   if (p.changelogUrl === repo + "/blob/main/CHANGELOG.md") add(p.changelogUrl, t("Changelog", "سجل التغييرات"));
   if (detail) add("./", "DISHA LABS");
   const status = launch ? t("Available on Cloudflare Workers", "متاح على Cloudflare Workers")
-    : signed ? signed.tag : t("Signed APK pending", "بانتظار إصدار APK موقّع");
+    : signed ? signed.tag + " · " + releaseSize(signed) : t("Signed APK pending", "بانتظار إصدار APK موقّع");
   const features = element("ul", "", "feature-list");
   for (const feature of t(p.features, p.features_ar)) features.append(element("li", feature));
   const name = t(p.name, p.name_ar);
   const desc = element("p", t(p.description, p.description_ar));
   const badge = element("span", status, "availability");
+  if (signed) badge.dir = "ltr";
   if (detail) {
     const category = isWeb ? t("Browser document studio", "استوديو مستندات في المتصفح")
       : t("Android utility", "أداة أندرويد");
-    detail.replaceChildren(element("span", category, "eyebrow"), element("h1", name), desc, features, actions, badge);
+    detail.replaceChildren(element("span", category, "eyebrow"), element("h1", name), desc, features, badge, actions);
+    if (signed) detail.append(checksum(p, signed));
     return;
   }
   const card = element("article", "", "product-card");
@@ -106,7 +121,12 @@ function render() {
       const item = element("div", "", "release-item");
       const info = element("div");
       info.append(element("b", t(p.name, p.name_ar) + " " + r.tag), element("br"), element("small", t(r.status, r.status_ar)));
-      if (r === signedRelease(p)) info.append(element("br"), element("code", "SHA-256 " + r.sha256));
+      if (r === signedRelease(p)) {
+        const size = element("bdi", releaseSize(r));
+        size.dir = "ltr";
+        info.querySelector("small").append(" · ", size);
+        info.append(checksum(p, r));
+      }
       item.append(info, link(r.url, t("View release", "عرض الإصدار")));
       feed.append(item);
     }

@@ -14,10 +14,20 @@
       "repository": "https://github.com/Disha-Galal/dishafile",
       "featuresUrl": "https://github.com/Disha-Galal/dishafile#readme",
       "changelogUrl": "https://github.com/Disha-Galal/dishafile/blob/main/CHANGELOG.md",
-      "downloadUrl": null,
-      "availability": "pending",
-      "availabilityLabel": "Signed APK Pending",
-      "releases": []
+      "downloadUrl": "https://github.com/Disha-Galal/dishafile/releases/download/v1.5.0/Disha-FileKit-1.5.0.apk",
+      "availability": "available",
+      "availabilityLabel": "v1.5.0 · 5.46 MB",
+      "releases": [
+        {
+          "tag": "v1.5.0",
+          "url": "https://github.com/Disha-Galal/dishafile/releases/tag/v1.5.0",
+          "status": "Signed APK",
+          "status_ar": "APK موقّع",
+          "sizeBytes": 5463792,
+          "sha256": "995f632340d3a574458c445a31d7918d3510398cc82edff45eb78868f15f6241",
+          "signed": true
+        }
+      ]
     },
     {
       "id": "disha-screen-translator",
@@ -32,10 +42,20 @@
       "repository": "https://github.com/Disha-Galal/disha.screen.translator-",
       "featuresUrl": "https://github.com/Disha-Galal/disha.screen.translator-#readme",
       "privacyUrl": "https://github.com/Disha-Galal/disha.screen.translator-/blob/main/PRIVACY.md",
-      "downloadUrl": null,
-      "availability": "pending",
-      "availabilityLabel": "Signed APK Pending",
+      "downloadUrl": "https://github.com/Disha-Galal/disha.screen.translator-/releases/download/v1.0/Disha-Screen-Translator-1.0-arm64.apk",
+      "availability": "available",
+      "availabilityLabel": "v1.0 · 22.86 MB · ARM64",
       "releases": [
+        {
+          "tag": "v1.0",
+          "url": "https://github.com/Disha-Galal/disha.screen.translator-/releases/tag/v1.0",
+          "status": "Signed APK",
+          "status_ar": "APK موقّع",
+          "sizeBytes": 22855140,
+          "sha256": "41d65758f70bd28d5f3137d66254134e975ce94374ff27f6c0db6c0bbee34fda",
+          "signed": true,
+          "architecture": "ARM64"
+        },
         {
           "tag": "v1.0-source",
           "status": "Source code only · No APK",
