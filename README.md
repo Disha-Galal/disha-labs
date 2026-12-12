@@ -10,6 +10,8 @@ Official static product website for DISHA LABS.
 - [Disha Screen Translator](https://github.com/Disha-Galal/disha.screen.translator-)
 - [Disha Pro Studio](https://github.com/Disha-Galal/disha-pro-studio)
 
+**Launch Disha Pro Studio:** https://disha-pro-studio.disha-labs.workers.dev
+
 ## Development
 
 Open `index.html` in a browser or serve the directory with any static server.

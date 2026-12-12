@@ -49,9 +49,9 @@
       "features_ar": ["PDF / Word / Excel / PowerPoint", "OCR عربي وإنجليزي", "معالجة النص", "تحويل الملفات", "التشفير", "Prompt Studio", "معالجة داخل المتصفح"],
       "repository": "https://github.com/Disha-Galal/disha-pro-studio",
       "featuresUrl": "https://github.com/Disha-Galal/disha-pro-studio",
-      "launchUrl": null,
-      "availability": "pending",
-      "availabilityLabel": "Production URL Pending Verification",
+      "launchUrl": "https://disha-pro-studio.disha-labs.workers.dev",
+      "availability": "available",
+      "availabilityLabel": "Available on Cloudflare Workers",
       "releases": []
     }
   ]
