@@ -1,0 +1,29 @@
+name: Check public product links
+on:
+  pull_request:
+    paths:
+      - products.json
+      - .github/workflows/public-links.yml
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify public Pages home
+        run: |
+          curl --fail --show-error --silent --max-time 20 https://disha-galal.github.io/disha-labs/ -o home.html
+          grep -Fq 'DISHA LABS' home.html
+      - name: Verify public catalog links Studio
+        if: always()
+        run: |
+          curl --fail --show-error --silent --max-time 20 https://disha-galal.github.io/disha-labs/products.json -o products.json
+          jq -e 'any(.products[]; .launchUrl == "https://disha-pro-studio.disha-labs.workers.dev")' products.json
+      - name: Verify public Studio HTML
+        if: always()
+        run: |
+          curl --fail --show-error --silent --max-time 20 https://disha-pro-studio.disha-labs.workers.dev/ -o studio.html
+          for marker in 'Disha Pro Studio' 'lang="ar"' 'dir="rtl"'; do
+            grep -Fq "$marker" studio.html || { echo "::error::Studio HTML missing $marker"; exit 1; }
+          done
