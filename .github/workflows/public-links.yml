@@ -11,24 +11,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - name: Check Pages and Pro Studio
+      - name: Verify public Pages home
         run: |
-          python3 - <<'PY'
-          import json
-          from urllib.request import urlopen
-
-          def read(url):
-              with urlopen(url, timeout=20) as response:
-                  print(response.status, url)
-                  assert response.status == 200 and response.url == url
-                  return response.read().decode()
-
-          site = 'https://disha-galal.github.io/disha-labs/'
-          studio = 'https://disha-pro-studio.disha-labs.workers.dev/'
-          assert 'DISHA LABS' in read(site)
-          products = json.loads(read(site + 'products.json'))['products']
-          assert any(p.get('launchUrl', '').rstrip('/') == studio.rstrip('/') for p in products)
-          html = read(studio)
-          for marker in ['Disha Pro Studio', 'lang="ar"', 'dir="rtl"']:
-              assert marker in html
-          PY
+          curl --fail --show-error --silent --max-time 20 https://disha-galal.github.io/disha-labs/ -o home.html
+          grep -Fq 'DISHA LABS' home.html
+      - name: Verify public catalog links Studio
+        if: always()
+        run: |
+          curl --fail --show-error --silent --max-time 20 https://disha-galal.github.io/disha-labs/products.json -o products.json
+          jq -e 'any(.products[]; .launchUrl == "https://disha-pro-studio.disha-labs.workers.dev")' products.json
+      - name: Verify public Studio HTML
+        if: always()
+        run: |
+          curl --fail --show-error --silent --max-time 20 https://disha-pro-studio.disha-labs.workers.dev/ -o studio.html
+          for marker in 'Disha Pro Studio' 'lang="ar"' 'dir="rtl"'; do
+            grep -Fq "$marker" studio.html || { echo "::error::Studio HTML missing $marker"; exit 1; }
+          done
