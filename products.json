@@ -35,7 +35,14 @@
       "downloadUrl": null,
       "availability": "pending",
       "availabilityLabel": "Signed APK Pending",
-      "releases": []
+      "releases": [
+        {
+          "tag": "v1.0-source",
+          "status": "Source code only · No APK",
+          "status_ar": "الكود المصدري فقط · لا يتوفر ملف APK",
+          "url": "https://github.com/Disha-Galal/disha.screen.translator-/releases/tag/v1.0-source"
+        }
+      ]
     },
     {
       "id": "disha-pro-studio",

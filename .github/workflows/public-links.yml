@@ -1,0 +1,34 @@
+name: Check public product links
+on:
+  pull_request:
+    paths:
+      - products.json
+      - .github/workflows/public-links.yml
+  workflow_dispatch:
+permissions: {}
+jobs:
+  public-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check Pages and Pro Studio
+        run: |
+          python3 - <<'PY'
+          import json
+          from urllib.request import urlopen
+
+          def read(url):
+              with urlopen(url, timeout=20) as response:
+                  print(response.status, url)
+                  assert response.status == 200 and response.url == url
+                  return response.read().decode()
+
+          site = 'https://disha-galal.github.io/disha-labs/'
+          studio = 'https://disha-pro-studio.disha-labs.workers.dev/'
+          assert 'DISHA LABS' in read(site)
+          products = json.loads(read(site + 'products.json'))['products']
+          assert any(p.get('launchUrl', '').rstrip('/') == studio.rstrip('/') for p in products)
+          html = read(studio)
+          for marker in ['Disha Pro Studio', 'lang="ar"', 'dir="rtl"']:
+              assert marker in html
+          PY
