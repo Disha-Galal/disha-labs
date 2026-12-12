@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#06101d"/>
+  <circle cx="990" cy="130" r="290" fill="#0b1728" stroke="#25d9f8" stroke-opacity=".18" stroke-width="2"/>
+  <g transform="translate(90 100)">
+    <rect width="150" height="150" rx="34" fill="#091827"/>
+    <path d="M32 34h40c29 0 47 16 47 41S101 116 72 116H32V34zm25 22v38h15c15 0 24-7 24-19S87 56 72 56H57z" fill="#edf7ff"/>
+    <circle cx="119" cy="32" r="9" fill="#35d399"/>
+  </g>
+  <text x="90" y="360" fill="#edf7ff" font-family="Arial,sans-serif" font-size="84" font-weight="800">DISHA LABS</text>
+  <text x="90" y="440" fill="#25d9f8" font-family="Arial,sans-serif" font-size="46" font-weight="700">Real tools. Zero distractions.</text>
+</svg>
