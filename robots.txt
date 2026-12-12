@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://disha-galal.github.io/disha-labs/sitemap.xml

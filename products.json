@@ -1,0 +1,58 @@
+{
+  "updatedAt": "2026-12-12",
+  "products": [
+    {
+      "id": "disha-filekit",
+      "name": "Disha FileKit",
+      "name_ar": "Disha FileKit",
+      "mark": "FK",
+      "accent": "cyan",
+      "description": "Advanced, lightweight Android file and code editor with local editing and safe original-file handling.",
+      "description_ar": "محرر ملفات وأكواد Android متقدم وخفيف، مع تحرير محلي وحماية الملفات الأصلية.",
+      "features": ["Android text and code editing", "Multi-format file support", "Local processing", "Zero ads"],
+      "features_ar": ["تحرير النصوص والأكواد على Android", "دعم صيغ ملفات متعددة", "معالجة محلية", "بدون إعلانات"],
+      "repository": "https://github.com/Disha-Galal/dishafile",
+      "featuresUrl": "https://github.com/Disha-Galal/dishafile#readme",
+      "changelogUrl": "https://github.com/Disha-Galal/dishafile/blob/main/CHANGELOG.md",
+      "downloadUrl": null,
+      "availability": "pending",
+      "availabilityLabel": "Signed APK Pending",
+      "releases": []
+    },
+    {
+      "id": "disha-screen-translator",
+      "name": "Disha Screen Translator",
+      "name_ar": "Disha مترجم الشاشة",
+      "mark": "ST",
+      "accent": "green",
+      "description": "Ad-free floating screen translator with full-screen and region translation and optional Gemini AI.",
+      "description_ar": "مترجم شاشة عائم بدون إعلانات يدعم الترجمة الكاملة وتجزئة منطقة الشاشة وGemini الاختياري.",
+      "features": ["Floating Translation Bubble", "Full-screen translation", "Region OCR", "Offline translation", "Optional Gemini AI"],
+      "features_ar": ["فقاعة ترجمة عائمة", "ترجمة الشاشة كاملة", "ترجمة منطقة محددة", "ترجمة بلا إنترنت", "Gemini اختياري"],
+      "repository": "https://github.com/Disha-Galal/disha.screen.translator-",
+      "featuresUrl": "https://github.com/Disha-Galal/disha.screen.translator-#readme",
+      "privacyUrl": "https://github.com/Disha-Galal/disha.screen.translator-/blob/main/PRIVACY.md",
+      "downloadUrl": null,
+      "availability": "pending",
+      "availabilityLabel": "Signed APK Pending",
+      "releases": []
+    },
+    {
+      "id": "disha-pro-studio",
+      "name": "Disha Pro Studio",
+      "name_ar": "Disha Pro Studio",
+      "mark": "PS",
+      "accent": "cyan",
+      "description": "Browser-based document processing studio for common office formats and local text and file workflows.",
+      "description_ar": "استوديو معالجة مستندات يعمل في المتصفح لصيغ Office وسير عمل النصوص والملفات.",
+      "features": ["PDF / Word / Excel / PowerPoint", "Arabic & English OCR", "Text processing", "File conversion", "Encryption", "Prompt Studio", "Local browser processing"],
+      "features_ar": ["PDF / Word / Excel / PowerPoint", "OCR عربي وإنجليزي", "معالجة النص", "تحويل الملفات", "التشفير", "Prompt Studio", "معالجة داخل المتصفح"],
+      "repository": "https://github.com/Disha-Galal/disha-pro-studio",
+      "featuresUrl": "https://github.com/Disha-Galal/disha-pro-studio",
+      "launchUrl": "https://disha-pro-studio.disha-labs.workers.dev",
+      "availability": "available",
+      "availabilityLabel": "Available on Cloudflare Workers",
+      "releases": []
+    }
+  ]
+}

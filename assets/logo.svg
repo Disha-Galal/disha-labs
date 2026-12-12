@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">DISHA LABS logo</title>
+  <desc id="desc">A geometric D monogram with cyan and emerald accents</desc>
+  <rect width="128" height="128" rx="28" fill="#091827"/>
+  <path d="M28 28h34c25 0 42 14 42 36S87 100 62 100H28V28zm22 19v34h12c13 0 21-6 21-17S75 47 62 47H50z" fill="#edf7ff"/>
+  <path d="M50 47h12c13 0 21 6 21 17H50V47z" fill="#25d9f8"/>
+  <circle cx="102" cy="26" r="7" fill="#35d399"/>
+</svg>
