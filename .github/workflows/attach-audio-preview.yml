@@ -1,0 +1,23 @@
+name: Attach verified audio preview
+on:
+  push:
+    branches: [audio-preview-1.1.0]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check exact release assets
+        run: |
+          echo '33181e10d8782b007da42abc5694b3cd82965079bc2dbf15c0075fa4a11ae5e2  Disha-Audio-Player-1.1.0.apk' | sha256sum -c
+          echo 'e273ab3b08644e7bf4f9f95510ac43f0d988b2509f0850d607b29dc0cc030c38  Disha-Audio-Player-1.1.0.zip' | sha256sum -c
+          echo 'face10671dd242d9e638480ed70c707a09edca2305b63a604911cab3eb6eee6b  Disha-Audio-Player-1.1.0.apk.sha256' | sha256sum -c
+      - name: Upload to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload audio-player-v1.1.0-preview.1 -R Disha-Galal/disha-labs Disha-Audio-Player-1.1.0.apk Disha-Audio-Player-1.1.0.apk.sha256 Disha-Audio-Player-1.1.0.zip
