@@ -1,0 +1,35 @@
+name: Disha Audio Player
+on:
+  workflow_dispatch:
+  push:
+    paths: ['audio-player/**', '.github/workflows/audio-player.yml']
+  pull_request:
+    paths: ['audio-player/**', '.github/workflows/audio-player.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: audio-player
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: bash scripts/verify_ubuntu.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Disha-Audio-Player-debug
+          if-no-files-found: error
+          path: |
+            audio-player/app/build/outputs/apk/debug/app-debug.apk
+            audio-player/app/build/permissions.txt
+            audio-player/app/build/runtime.txt
+            audio-player/core/build/reports/tests/test/
+            audio-player/app/build/reports/lint-results-debug.html
