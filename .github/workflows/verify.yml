@@ -1,0 +1,51 @@
+name: Disha Media Player runtime verification
+on:
+  push:
+    branches: [media-runtime-2]
+permissions:
+  contents: read
+jobs:
+  android13:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Set up KVM and PulseAudio
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt update -qq
+          sudo apt install -y ffmpeg pulseaudio pulseaudio-utils libasound2-plugins python3-venv
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=disha rate=48000
+          pactl set-default-sink disha
+          echo 'pcm.!default { type pulse }' > ~/.asoundrc
+          echo 'ctl.!default { type pulse }' >> ~/.asoundrc
+          sha256sum -c Disha-Media-Player-2.0.0.apk.sha256
+          curl -fsSL --retry 3 https://github.com/Disha-Galal/disha-labs/releases/download/audio-player-v1.1.0-preview.1/Disha-Audio-Player-1.1.0.apk -o previous.apk
+          echo "33181e10d8782b007da42abc5694b3cd82965079bc2dbf15c0075fa4a11ae5e2  previous.apk" | sha256sum -c
+      - name: Verify Android 13 video frames and PCM output
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: pa
+          PULSE_SINK: disha
+          PREVIOUS_APK: previous.apk
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash emulator_smoke.sh Disha-Media-Player-2.0.0.apk
+      - name: Report results
+        if: always()
+        run: |
+          if test -f evidence/result.txt; then echo "::notice::$(cat evidence/result.txt)"; fi
+          if test -f evidence/log.txt; then echo "::notice::$(grep -E 'AndroidRuntime.*Exception|Playback error' evidence/log.txt|tail -2|cut -c1-200|tr '\n' ' ')"; fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: emulator-evidence
+          path: evidence/
