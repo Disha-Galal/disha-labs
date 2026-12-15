@@ -38,10 +38,11 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash emulator_smoke.sh Disha-Media-Player-2.0.0.apk
+          script: bash emulator_smoke.sh Disha-Media-Player-2.0.0.apk > smoke.log 2>&1
       - name: Report results
         if: always()
         run: |
+          if test -f smoke.log; then grep "^::notice::" smoke.log || true; echo "::notice::$(tail -c 850 smoke.log|tr "\n" " ")"; fi
           if test -f evidence/result.txt; then echo "::notice::$(cat evidence/result.txt)"; fi
           if test -f evidence/log.txt; then echo "::notice::$(grep -E 'AndroidRuntime.*Exception|Playback error' evidence/log.txt|tail -2|cut -c1-200|tr '\n' ' ')"; fi
       - uses: actions/upload-artifact@v6

@@ -5,8 +5,11 @@ apk=${1:?}
 pkg=com.disha.audioplayer
 mkdir -p evidence
 python3 -m venv .venv && source .venv/bin/activate
+echo "::notice::Starting emulator test on $(adb shell getprop ro.build.version.release)"
 stage=boot
 diagnose() {
+    echo "::notice::Files $(ls -l evidence/ | awk '{print $5,$9}'|tr "\n" ",")"
+    echo "::notice::Surface $(adb shell dumpsys SurfaceFlinger --list |grep -i disha|head -c 200|tr "\n" " ") audio $(pactl list short sinks|head -c 170)"
     adb logcat -d -t 2000 >evidence/log.txt || true
     adb shell dumpsys media_session >evidence/session.txt || true
     adb shell dumpsys audio >evidence/audio.txt || true
