@@ -5,6 +5,7 @@ apk=${1:?}
 pkg=com.disha.audioplayer
 mkdir -p evidence
 python3 -m venv .venv && source .venv/bin/activate
+if [[ ${USE_EMULATOR_AUDIO:-0} == 1 ]]; then python3 -m pip install -q grpcio-tools==1.71.0; fi
 echo "::notice::Starting emulator test on $(adb shell getprop ro.build.version.release)"
 stage=boot
 diagnose() {
@@ -49,6 +50,10 @@ play_fixture() {
     sleep 5
 }
 record_sound() {
+    if [[ ${USE_EMULATOR_AUDIO:-0} == 1 ]]; then
+        python3 "$(dirname "$0")/emulator_audio.py" "evidence/$1.pcm"
+        return $?
+    fi
     timeout 16 ffmpeg -y -loglevel error -f pulse -i disha.monitor -t 5 -ac 1 -ar 16000 -f s16le "evidence/$1.pcm"
 }
 stage=video

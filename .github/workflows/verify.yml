@@ -31,12 +31,13 @@ jobs:
           QEMU_AUDIO_DRV: pa
           PULSE_SINK: disha
           PREVIOUS_APK: previous.apk
+          USE_EMULATOR_AUDIO: "1"
         with:
           api-level: 33
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -grpc 8554
           disable-animations: true
           script: bash emulator_smoke.sh Disha-Media-Player-2.0.0.apk > smoke.log 2>&1
       - name: Report results
