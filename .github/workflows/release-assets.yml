@@ -1,0 +1,25 @@
+name: Publish verified Disha Media 2 files
+on:
+  push:
+    branches: [media-assets-2]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check release assets
+        run: |
+          echo '41351d1ea4369b31808a6f78c1ca432a6c55e361310b8a0ac19445c870ef6609  Disha-Media-Player-2.0.0.apk' | sha256sum -c
+          echo '161057a3c94351bd69bc428e043b1472a5a1924c4b8db3070ab1fcdb11dea092  Disha-Media-Player-2.0.0.apk.sha256' | sha256sum -c
+          echo '9cf09ff0a00d3ec4725a8b46b8f5a1e2ffd9d5436ae9ccb3855dfa9d3d103dc0  Disha-Media-Player-2.0.0-source.zip' | sha256sum -c
+          echo 'fdb51662adc6d5ecdcb2c7a986dad6dec8381874357d8e95c0f0e15aad00ce8a  BUILD_REPORT.md' | sha256sum -c
+          echo '8986e8eae2562c12aaf1b39c4cd7da2a66552a37128560e2a4fad2a1bd1425ad  BUILD_REPORT_AR.docx' | sha256sum -c
+      - name: Attach to release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload media-player-v2.0.0 -R Disha-Galal/disha-labs Disha-Media-Player-2.0.0.apk Disha-Media-Player-2.0.0.apk.sha256 Disha-Media-Player-2.0.0-source.zip BUILD_REPORT.md BUILD_REPORT_AR.docx
