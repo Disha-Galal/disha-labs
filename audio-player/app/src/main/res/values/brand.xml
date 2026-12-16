@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name" translatable="false">Disha Media Player</string>
+    <string name="brand" translatable="false">Disha Media</string>
+    <color name="ink">#07151C</color>
+</resources>

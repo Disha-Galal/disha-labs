@@ -6,6 +6,9 @@ import org.junit.Test
 class AudioTest {
     private fun song(i: Int) = Track("content://media/$i", "صوت $i.MP3", "مكتبة/أغاني", 12)
 
+    private fun clip(i: Int) =
+        Track("content://video/$i", "فيديو $i.MP4", "مكتبة/فيديو", 240, kind = MediaKind.VIDEO)
+
     @Test
     fun arabic() {
         assertEquals(
@@ -23,13 +26,51 @@ class AudioTest {
                     x,
                     x.copy(uri = "content://other/1"),
                     song(2).copy(folder = "WhatsApp Audio"),
-                    song(3).copy(name = "video.mp4"),
+                    song(3).copy(name = "notes.pdf"),
                 ),
                 listOf("WhatsApp"),
             ) {
                 fail()
             }
         assertEquals(Summary(1, 1, 12), result)
+    }
+
+    @Test
+    fun mixedAudioAndVideoScan() {
+        val detailed =
+            ChunkedLibraryScanner().scanDetailed(
+                sequenceOf(
+                    song(1),
+                    clip(1),
+                    clip(2).copy(name = "movie.mkv", bytes = 500),
+                    clip(3).copy(folder = "WhatsApp Video"),
+                    song(2).copy(name = "document.txt"),
+                ),
+                listOf("WhatsApp"),
+            ) {
+                fail()
+            }
+        assertEquals(Summary(2, 3, 752), detailed.total)
+        assertEquals(Summary(1, 1, 12), detailed.audio)
+        assertEquals(Summary(1, 2, 740), detailed.video)
+    }
+
+    @Test
+    fun mediaExtensionsAndKindFiltering() {
+        assertEquals(MediaKind.AUDIO, mediaKindOf("track.mp3"))
+        assertEquals(MediaKind.AUDIO, mediaKindOf("voice.OPUS"))
+        assertEquals(MediaKind.VIDEO, mediaKindOf("sample_h264_aac.mp4"))
+        assertEquals(MediaKind.VIDEO, mediaKindOf("clip.MKV"))
+        assertEquals(MediaKind.VIDEO, mediaKindOf("reel.webm"))
+        assertNull(mediaKindOf("cover.jpg"))
+        assertTrue(supported("sample_h264_aac.mp4"))
+        assertTrue(supportedVideo("sample_h264_aac.mp4"))
+        assertFalse(supportedAudio("sample_h264_aac.mp4"))
+
+        val mixed = listOf(song(1), clip(1), song(2), clip(2))
+        assertEquals(2, filterByKind(mixed, MediaKind.AUDIO).size)
+        assertEquals(2, filterByKind(mixed, MediaKind.VIDEO).size)
+        assertTrue(filterByKind(mixed, MediaKind.VIDEO).all { it.kind == MediaKind.VIDEO })
     }
 
     @Test
@@ -131,5 +172,16 @@ class AudioTest {
         assertEquals(50, recent.size)
         assertEquals("100", recent.first())
         assertEquals("51", recent.last())
+    }
+
+    @Test
+    fun readableLabels() {
+        assertEquals("أغنية ١", trackLabel("<unknown>", "primary:snaptube/أغنية_١.MP3"))
+        assertEquals("Some Song", trackLabel("Some_Song", "Some_Song.opus"))
+        assertEquals("Title: Live", trackLabel("Title: Live", "raw_1.aac"))
+        assertEquals("My music", folderLabel("primary:snaptube/My_music/"))
+        assertEquals("Disha Media", folderLabel("primary:"))
+        assertEquals("Disha Media", trackLabel(null, ""))
+        assertNull(tag("Unknown Artist"))
     }
 }

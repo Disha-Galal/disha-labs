@@ -1,6 +1,7 @@
 package com.disha.audioplayer
 
 import android.content.*
+import android.content.pm.PackageManager
 import android.database.sqlite.*
 import android.net.Uri
 import android.os.Build
@@ -19,12 +20,43 @@ val exclusions = stringPreferencesKey("excluded")
 val jump = intPreferencesKey("skip")
 val trees = stringSetPreferencesKey("trees")
 val audioUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-val permission
+val videoUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+
+val audioPermission
     get() =
         if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_AUDIO"
         else "android.permission.READ_EXTERNAL_STORAGE"
 
-private fun ContentResolver.media() = sequence {
+val videoPermission
+    get() =
+        if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_VIDEO"
+        else "android.permission.READ_EXTERNAL_STORAGE"
+
+private const val selectedVideo = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+
+val videoPermissions: Array<String>
+    get() =
+        if (Build.VERSION.SDK_INT >= 34) arrayOf(videoPermission, selectedVideo)
+        else arrayOf(videoPermission)
+
+fun Context.hasPartialVideoAccess() =
+    Build.VERSION.SDK_INT >= 34 &&
+        checkSelfPermission(videoPermission) != PackageManager.PERMISSION_GRANTED &&
+        checkSelfPermission(selectedVideo) == PackageManager.PERMISSION_GRANTED
+
+val mediaPermissions: Array<String>
+    get() = listOf(audioPermission, *videoPermissions).distinct().toTypedArray()
+
+fun Context.hasAudioPermission() =
+    checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED
+
+fun Context.hasVideoPermission() =
+    checkSelfPermission(videoPermission) == PackageManager.PERMISSION_GRANTED ||
+        hasPartialVideoAccess()
+
+fun Context.hasAnyMediaPermission() = hasAudioPermission() || hasVideoPermission()
+
+private fun ContentResolver.media(collection: Uri, kind: MediaKind) = sequence {
     val modern = Build.VERSION.SDK_INT >= 29
     val projection =
         arrayOf(
@@ -36,7 +68,7 @@ private fun ContentResolver.media() = sequence {
             if (modern) "relative_path" else "_data",
             if (modern) "volume_name" else "_id",
         )
-    query(audioUri, projection, null, null, null)?.use { c ->
+    query(collection, projection, null, null, null)?.use { c ->
         while (c.moveToNext()) {
             val name = c.getString(1) ?: continue
             val path = c.getString(5).orEmpty()
@@ -54,13 +86,14 @@ private fun ContentResolver.media() = sequence {
             val dir = "$volume:$folder"
             yield(
                 Track(
-                    ContentUris.withAppendedId(audioUri, c.getLong(0)).toString(),
+                    ContentUris.withAppendedId(collection, c.getLong(0)).toString(),
                     name,
                     dir,
                     c.getLong(2),
                     c.getString(3)?.takeUnless { it.isBlank() || it == "<unknown>" } ?: name,
                     "$dir/$name",
                     c.getLong(4),
+                    kind,
                 )
             )
         }
@@ -90,6 +123,7 @@ private fun ContentResolver.tree(root: Uri) = sequence {
                     if (c.getString(2) == Docs.Document.MIME_TYPE_DIR)
                         pending.add(id to folder.trimEnd('/') + "/" + name)
                     else {
+                        val detectedKind = mediaKindOf(name) ?: continue
                         val uri = Docs.buildDocumentUriUsingTree(root, id)
                         val dir =
                             if (root.authority == "com.android.externalstorage.documents")
@@ -106,6 +140,7 @@ private fun ContentResolver.tree(root: Uri) = sequence {
                                 name,
                                 "$dir/$name",
                                 c.getLong(4),
+                                detectedKind,
                             )
                         )
                     }
@@ -114,30 +149,42 @@ private fun ContentResolver.tree(root: Uri) = sequence {
     }
 }
 
-class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null, 1) {
+class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
-            "CREATE TABLE tracks(uri TEXT PRIMARY KEY,name TEXT,folder TEXT,bytes INTEGER,title TEXT,identity TEXT,modified INTEGER)"
+            "CREATE TABLE tracks(uri TEXT PRIMARY KEY,name TEXT,folder TEXT,bytes INTEGER,title TEXT,identity TEXT,modified INTEGER,kind TEXT NOT NULL DEFAULT 'AUDIO')"
         )
         db.execSQL("CREATE TABLE lists(label TEXT,uri TEXT,PRIMARY KEY(label,uri))")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
+        if (old < 2) {
+            db.execSQL("ALTER TABLE tracks ADD COLUMN kind TEXT NOT NULL DEFAULT 'AUDIO'")
+        }
+    }
 
     fun tracks(sorted: Boolean = true) =
         readableDatabase.rawQuery("SELECT * FROM tracks", null).use { c ->
             buildList {
-                    while (c.moveToNext()) add(
-                        Track(
-                            c.getString(0),
-                            c.getString(1),
-                            c.getString(2),
-                            c.getLong(3),
-                            c.getString(4),
-                            c.getString(5),
-                            c.getLong(6),
+                    while (c.moveToNext()) {
+                        val kind =
+                            if (c.columnCount > 7)
+                                runCatching { MediaKind.valueOf(c.getString(7)) }
+                                    .getOrDefault(MediaKind.AUDIO)
+                            else MediaKind.AUDIO
+                        add(
+                            Track(
+                                c.getString(0),
+                                c.getString(1),
+                                c.getString(2),
+                                c.getLong(3),
+                                c.getString(4),
+                                c.getString(5),
+                                c.getLong(6),
+                                kind,
+                            )
                         )
-                    )
+                    }
                 }
                 .let { if (sorted) it.sortedWith(compareBy(natural, Track::name)) else it }
         }
@@ -161,19 +208,16 @@ class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null
 
     private fun sourceKey(prefs: Preferences) =
         listOf(
-                context.checkSelfPermission(permission),
+                context.checkSelfPermission(audioPermission),
+                context.checkSelfPermission(videoPermission),
+                context.hasPartialVideoAccess(),
                 prefs[trees].orEmpty().sorted(),
                 prefs[exclusions].orEmpty(),
             )
             .toString()
 
     private fun generation(): String? {
-        if (
-            Build.VERSION.SDK_INT < 30 ||
-                context.checkSelfPermission(permission) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-        )
-            return null
+        if (Build.VERSION.SDK_INT < 30 || !context.hasAnyMediaPermission()) return null
         return runCatching {
                 MediaStore.getExternalVolumeNames(context).sorted().joinToString { volume ->
                     volume +
@@ -188,33 +232,37 @@ class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null
 
     fun changed(prefs: Preferences, notified: Boolean): Boolean {
         if (sourceKey(prefs) != checkpoint.getString("sources", null)) return false
-        return notified || generation() != checkpoint.getString("version", null)
+        return notified ||
+            context.hasPartialVideoAccess() ||
+            generation() != checkpoint.getString("version", null)
     }
 
-    fun scan(prefs: Preferences, preview: Boolean): Summary {
+    fun scanDetailed(prefs: Preferences, preview: Boolean): MediaSummary {
         val resolver = context.contentResolver
         val sources = sequence {
-            val granted =
-                context.checkSelfPermission(permission) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-            yieldAll(readable(granted) { resolver.media() })
+            yieldAll(
+                readable(context.hasAudioPermission()) { resolver.media(audioUri, MediaKind.AUDIO) }
+            )
+            yieldAll(
+                readable(context.hasVideoPermission()) { resolver.media(videoUri, MediaKind.VIDEO) }
+            )
             for (root in prefs[trees].orEmpty()) yieldAll(
                 readable(true) { resolver.tree(root.toUri()) }
             )
         }
         val scanner = ChunkedLibraryScanner()
         val omit = prefs[exclusions].orEmpty().split(',', '،').map(String::trim)
-        if (preview) return scanner.scan(sources, omit)
+        if (preview) return scanner.scanDetailed(sources, omit)
         val version = generation()
         val old = tracks(false).associateBy { it.uri }.toMutableMap()
         val db = writableDatabase
         val result =
             db.transaction {
                 val summary =
-                    scanner.scan(sources, omit, false) { batch ->
+                    scanner.scanDetailed(sources, omit, false) { batch ->
                         for (t in batch) if (old.remove(t.uri) != t)
                             db.execSQL(
-                                "INSERT OR REPLACE INTO tracks VALUES(?,?,?,?,?,?,?)",
+                                "INSERT OR REPLACE INTO tracks VALUES(?,?,?,?,?,?,?,?)",
                                 arrayOf<Any>(
                                     t.uri,
                                     t.name,
@@ -223,6 +271,7 @@ class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null
                                     t.title,
                                     t.key,
                                     t.modified,
+                                    t.kind.name,
                                 ),
                             )
                     }
@@ -235,4 +284,6 @@ class Library(val context: Context) : SQLiteOpenHelper(context, "audio.db", null
         }
         return result
     }
+
+    fun scan(prefs: Preferences, preview: Boolean): Summary = scanDetailed(prefs, preview).total
 }

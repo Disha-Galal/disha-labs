@@ -12,3 +12,8 @@ local.properties
 !.env.example
 *.iml
 keystore.properties
+*.p12
+*.pass
+evidence/
+fixture.mp4
+music.mp3

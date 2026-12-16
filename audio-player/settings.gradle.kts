@@ -17,6 +17,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DishaAudioPlayer"
+rootProject.name = "DishaMediaPlayer"
 
 include(":app", ":core")

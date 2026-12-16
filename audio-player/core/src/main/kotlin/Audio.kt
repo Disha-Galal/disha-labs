@@ -2,6 +2,12 @@ package com.disha.audioplayer.core
 
 import java.util.Locale
 
+// نوع الوسائط المدعومة: صوت أو فيديو.
+enum class MediaKind {
+    AUDIO,
+    VIDEO,
+}
+
 data class Track(
     val uri: String,
     val name: String,
@@ -10,9 +16,10 @@ data class Track(
     val title: String = name,
     val key: String = uri,
     val modified: Long = 0,
+    val kind: MediaKind = MediaKind.AUDIO,
 )
 
-private val parts = Regex("\\p{Nd}+|[^\\p{Nd}]+")
+private val parts = Regex("""\p{Nd}+|[^\p{Nd}]+""")
 
 private fun String.numeric() =
     if (first().isDigit()) map { it.digitToInt() }.joinToString("").trimStart('0') else null
@@ -34,14 +41,31 @@ val natural =
         left.hasNext().compareTo(right.hasNext()).takeIf { it != 0 } ?: a.compareTo(b)
     }
 
-fun supported(name: String) =
-    name.substringAfterLast('.', "").lowercase() in
-        setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus")
+val audioExtensions = setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus")
+val videoExtensions = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v", "ts")
+
+// يحدد نوع الملف من امتداده، ويعيد null إذا كان غير مدعوم.
+fun mediaKindOf(name: String): MediaKind? =
+    when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        in audioExtensions -> MediaKind.AUDIO
+        in videoExtensions -> MediaKind.VIDEO
+        else -> null
+    }
+
+fun supportedAudio(name: String) = mediaKindOf(name) == MediaKind.AUDIO
+
+fun supportedVideo(name: String) = mediaKindOf(name) == MediaKind.VIDEO
+
+fun supported(name: String) = mediaKindOf(name) != null
+
+fun filterByKind(tracks: List<Track>, kind: MediaKind) = tracks.filter { it.kind == kind }
 
 fun local(uri: String) =
     uri.startsWith("content://") && uri.drop(10).substringBefore('/').isNotBlank()
 
 data class Summary(val folders: Int, val files: Int, val bytes: Long)
+
+data class MediaSummary(val total: Summary, val audio: Summary, val video: Summary)
 
 class ChunkedLibraryScanner {
     fun scan(
@@ -49,26 +73,57 @@ class ChunkedLibraryScanner {
         excluded: List<String>,
         dryRun: Boolean = true,
         save: (List<Track>) -> Unit = {},
-    ): Summary {
+    ): Summary = scanDetailed(input, excluded, dryRun, save).total
+
+    fun scanDetailed(
+        input: Sequence<Track>,
+        excluded: List<String>,
+        dryRun: Boolean = true,
+        save: (List<Track>) -> Unit = {},
+    ): MediaSummary {
         val seen = HashSet<String>()
         val folders = HashSet<String>()
+        val audioFolders = HashSet<String>()
+        val videoFolders = HashSet<String>()
         var bytes = 0L
+        var audioBytes = 0L
+        var videoBytes = 0L
+        var audioFiles = 0
+        var videoFiles = 0
+
         input
-            .filter { t ->
-                local(t.uri) &&
-                    supported(t.name) &&
-                    excluded.none { it.isNotBlank() && t.folder.contains(it, true) } &&
-                    seen.add(t.key)
+            .mapNotNull { t ->
+                val detected = mediaKindOf(t.name) ?: return@mapNotNull null
+                if (!local(t.uri)) return@mapNotNull null
+                if (excluded.any { it.isNotBlank() && t.folder.contains(it, true) })
+                    return@mapNotNull null
+                if (!seen.add(t.key)) return@mapNotNull null
+                if (t.kind == detected) t else t.copy(kind = detected)
             }
             .chunked(50)
             .forEach { chunk ->
                 chunk.forEach {
+                    val safeBytes = it.bytes.coerceAtLeast(0)
                     folders.add(it.folder)
-                    bytes += it.bytes.coerceAtLeast(0)
+                    bytes += safeBytes
+                    if (it.kind == MediaKind.VIDEO) {
+                        videoFolders.add(it.folder)
+                        videoBytes += safeBytes
+                        videoFiles++
+                    } else {
+                        audioFolders.add(it.folder)
+                        audioBytes += safeBytes
+                        audioFiles++
+                    }
                 }
                 if (!dryRun) save(chunk)
             }
-        return Summary(folders.size, seen.size, bytes)
+
+        return MediaSummary(
+            total = Summary(folders.size, seen.size, bytes),
+            audio = Summary(audioFolders.size, audioFiles, audioBytes),
+            video = Summary(videoFolders.size, videoFiles, videoBytes),
+        )
     }
 }
 

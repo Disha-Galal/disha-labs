@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="315" android:startColor="#114944" android:centerColor="@color/ink" android:endColor="#14243F"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/pulse" android:gravity="fill"/>
+</layer-list>

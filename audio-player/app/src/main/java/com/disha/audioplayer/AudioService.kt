@@ -12,14 +12,32 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.*
 import com.disha.audioplayer.core.*
 import com.google.common.util.concurrent.Futures
+import kotlinx.coroutines.*
 import org.json.JSONArray
 
 fun Track.item() =
     MediaItem.Builder()
         .setUri(uri)
         .setMediaId(uri)
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(folder).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(trackLabel(title, name))
+                .setArtist(folderLabel(folder))
+                .setExtras(Bundle().apply { putString("kind", kind.name) })
+                .build()
+        )
         .build()
+
+fun MediaItem.mediaKind(): MediaKind {
+    val raw = mediaMetadata.extras?.getString("kind")
+    if (raw != null) {
+        runCatching {
+            return MediaKind.valueOf(raw)
+        }
+    }
+    val candidate = localConfiguration?.uri?.toString() ?: mediaId
+    return mediaKindOf(candidate.substringAfterLast('/')) ?: MediaKind.AUDIO
+}
 
 fun Context.history() = getSharedPreferences("history", Context.MODE_PRIVATE)
 
@@ -42,6 +60,22 @@ fun Context.recent(): List<String> =
 class AudioService : MediaSessionService(), Player.Listener {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
+    private lateinit var presentation: SessionPlayer
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var coverJob: Job? = null
+
+    private fun refreshDetails(item: MediaItem?) {
+        coverJob?.cancel()
+        val id = item?.mediaId ?: return
+        coverJob =
+            scope.launch {
+                presentation.show(
+                    id,
+                    Artwork.load(applicationContext, id, item.mediaKind() == MediaKind.VIDEO),
+                )
+            }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { history() }
     private val positions by lazy { Positions(applicationContext) }
@@ -141,13 +175,25 @@ class AudioService : MediaSessionService(), Player.Listener {
                 Futures.immediateFuture(
                     mediaItems
                         .filter { local(it.mediaId) }
-                        .map { it.buildUpon().setUri(it.mediaId).build() }
+                        .map {
+                            it.buildUpon()
+                                .setUri(it.mediaId)
+                                .setMediaMetadata(it.mediaMetadata)
+                                .build()
+                        }
                 )
         }
 
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .setChannelName(R.string.brand)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification) }
+        )
         val factory = DefaultMediaSourceFactory(DataSource.Factory { ContentDataSource(this) })
+        // تفعيل مسارات الصوت والفيديو معًا دون حظر TRACK_TYPE_VIDEO.
         player =
             ExoPlayer.Builder(this)
                 .setMediaSourceFactory(factory)
@@ -155,11 +201,7 @@ class AudioService : MediaSessionService(), Player.Listener {
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .build()
-        player.trackSelectionParameters =
-            player.trackSelectionParameters
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
-                .build()
+        player.videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         val stop =
             CommandButton.Builder(CommandButton.ICON_STOP)
                 .setDisplayName(getString(R.string.dismiss))
@@ -172,8 +214,9 @@ class AudioService : MediaSessionService(), Player.Listener {
                 Intent(this, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
+        presentation = SessionPlayer(player)
         session =
-            MediaSession.Builder(this, player)
+            MediaSession.Builder(this, presentation)
                 .setCallback(callback)
                 .setSessionActivity(open)
                 .setMediaButtonPreferences(listOf(stop))
@@ -187,7 +230,13 @@ class AudioService : MediaSessionService(), Player.Listener {
                     (0 until data.length()).mapNotNull { i ->
                         val row = data.getJSONArray(i)
                         val id = row.getString(0)
-                        if (local(id)) Track(id, row.getString(1), row.getString(2), 0).item()
+                        val kind =
+                            runCatching {
+                                    MediaKind.valueOf(row.optString(3, MediaKind.AUDIO.name))
+                                }
+                                .getOrDefault(MediaKind.AUDIO)
+                        if (local(id))
+                            Track(id, row.getString(1), row.getString(2), 0, kind = kind).item()
                         else null
                     }
                 }
@@ -201,6 +250,7 @@ class AudioService : MediaSessionService(), Player.Listener {
         player.shuffleModeEnabled = prefs.getBoolean("shuffle", false)
         player.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         player.addListener(this)
+        refreshDetails(player.currentMediaItem)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -215,6 +265,7 @@ class AudioService : MediaSessionService(), Player.Listener {
                     .put(item.mediaId)
                     .put(item.mediaMetadata.title.toString())
                     .put(item.mediaMetadata.artist.toString())
+                    .put(item.mediaKind().name)
             )
         }
         getSharedPreferences("queue", MODE_PRIVATE).edit { putString("queue", data.toString()) }
@@ -251,6 +302,7 @@ class AudioService : MediaSessionService(), Player.Listener {
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        refreshDetails(mediaItem)
         state.clear()
         recordPlaying()
         if (
@@ -288,6 +340,7 @@ class AudioService : MediaSessionService(), Player.Listener {
         val current = session ?: return
         save()
         handler.removeCallbacksAndMessages(null)
+        scope.cancel()
         player.removeListener(this)
         player.stop()
         session = null
